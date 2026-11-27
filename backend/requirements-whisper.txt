@@ -1,0 +1,3 @@
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 still passes an argument PyAV 16 and later removed
+av==15.1.0

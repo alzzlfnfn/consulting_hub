@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과제 보고 화면 시안</title>
+<style>
+  /* A prototype of the "과제" tab as a one-look report, drawn in the same look as the program's 과제 menu:
+     a white page, soft gray rounded panels that hold each part, white blocks with one hairline inside them,
+     pill headings over the flow columns, the same blue and grays. Green and amber only for a decision. */
+  :root { --canvas: #fff; --panel: #f6f8fb; --surface: #fff; --well: #f2f4f6; --line: #e5e8eb; --pill-line: #c9d6ea;
+    --strong: #191f28; --text: #4e5968; --sub: #6b7684; --faint: #8b95a1; --accent: #3182f6; --accent-soft: #e8f3ff; --accent-text: #1b64da;
+    --hover-line: #b9d4fb; --lift: 0 4px 14px #3182f614; --picked: 0 6px 18px #3182f61f; --row: 36px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--strong); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; }
+  main { max-width: 1440px; margin: 0 auto; padding: 24px 24px 56px; }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; list-style: none; }
+  .proto { margin-bottom: 16px; color: var(--sub); font-size: 13px; }
+  /* top: the page title as in the 과제 menu, one big number, and the rest as plain lines */
+  .top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; margin-bottom: 24px; }
+  .top h1 { color: var(--strong); font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .top header p { margin-top: 4px; color: var(--sub); font-size: 13px; }
+  .lead-fact { display: flex; align-items: baseline; gap: 8px; margin-left: auto; }
+  .lead-fact b { color: var(--accent); font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .lead-fact span { color: var(--text); }
+  .facts { display: flex; gap: 24px; padding-bottom: 4px; }
+  .facts li { display: flex; align-items: baseline; gap: 6px; color: var(--text); }
+  .facts b { color: var(--strong); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+  .title h2 { color: var(--strong); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .title p { color: var(--sub); font-size: 13px; }
+  /* every part sits in a soft gray rounded panel, like the 과제 menu's board */
+  .panel { padding: 16px; border-radius: 20px; background: var(--panel); }
+  .band { margin-top: 32px; }
+  .block { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  /* where every request stands: seven white blocks */
+  .stages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+  .stages .name { display: flex; align-items: baseline; justify-content: space-between; color: var(--text); font-size: 13px; font-weight: 600; }
+  .stages .name b { color: var(--strong); font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stages li[data-empty="true"] { background: transparent; border-style: dashed; border-color: #d1d6db; }
+  .stages li[data-empty="true"] .name, .stages li[data-empty="true"] .name b { color: var(--faint); }
+  .stages .track { height: 4px; margin: 10px 0 8px; border-radius: 999px; background: var(--well); overflow: hidden; }
+  .stages .track i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .stages .who { color: var(--sub); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  /* the flow beside the order */
+  .board { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; margin-top: 32px; }
+  .flow { position: relative; display: grid; grid-template-columns: 190px minmax(0, 1fr) 210px; column-gap: 72px; row-gap: 8px; }
+  .flow svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .flow path { fill: none; stroke: #c5ccd4; stroke-width: 1.3; transition: stroke .15s, opacity .15s; }
+  .flow path[data-on="true"] { stroke: var(--accent); stroke-width: 1.8; }
+  .flow path[data-dim="true"] { opacity: .25; }
+  /* column headings are white pills, as over the 과제 menu's flow */
+  .flow .head { align-self: end; margin-bottom: 4px; padding: 6px 10px; border: 1px solid var(--pill-line); border-radius: 999px; background: var(--surface);
+    color: #3d516f; font-size: 12px; font-weight: 700; text-align: center; }
+  .node { position: relative; z-index: 1; display: grid; align-content: center; min-width: 0; min-height: var(--row); padding: 6px 12px;
+    border: 1.5px solid transparent; border-radius: 14px; background: var(--surface); cursor: default;
+    transition: border-color .15s, box-shadow .15s, opacity .15s; }
+  .node:hover { border-color: var(--hover-line); box-shadow: var(--lift); }
+  .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .node[data-dim="true"] { opacity: .35; }
+  .node[data-on="true"] { border-color: var(--accent); box-shadow: var(--picked); }
+  .node strong { display: block; overflow: hidden; color: var(--strong); font-size: 13px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .node small { color: var(--sub); font-size: 12px; line-height: 1.3; }
+  /* a team and a shared want keep their full height beside the requests they belong to */
+  .team-node, .want { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 14px; }
+  .team-node { min-height: 42px; }
+  .team-node strong, .want strong { font-size: 14px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
+  .node .count { color: var(--strong); font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .want .count { color: var(--accent); }
+  .req { grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; border-color: var(--line); border-width: 1px; }
+  .req > div:nth-child(2) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .req > div:nth-child(2) strong { flex: 1; min-width: 0; font-weight: 400; }
+  .req[data-top="true"] > div:nth-child(2) strong { font-weight: 600; }
+  .rank { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--faint); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  [data-top="true"] > .rank { background: var(--accent); color: #fff; }
+  .mini { display: grid; grid-template-columns: 56px 64px; align-items: center; gap: 8px; }
+  .mini .bar { height: 4px; overflow: hidden; border-radius: 999px; background: var(--well); }
+  .mini .bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .mini small { color: var(--text); white-space: nowrap; }
+  .chip { flex: none; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+  .chip.green { background: #eefbf3; color: #17663a; }
+  .chip.amber { background: #fff4e0; color: #8b6a1c; }
+  .chip.gray { background: var(--well); color: var(--text); }
+  /* the order: white blocks in a panel, like the 과제 menu's block view */
+  .order { display: grid; gap: 8px; }
+  .order li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 56px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .order strong { display: block; overflow: hidden; color: var(--strong); font-size: 14px; font-weight: 400; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .order li[data-top="true"] strong { font-weight: 700; }
+  .order small { display: block; margin-top: 2px; overflow: hidden; color: var(--sub); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .order .score { color: var(--strong); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .order .score[data-none="true"] { color: var(--faint); font-weight: 400; }
+  .note { margin-top: 10px; color: var(--sub); font-size: 12px; }
+  /* what each team asked for: one white block per team */
+  .asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+  .ask-card { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .ask-card h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: var(--strong); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+  .ask-card h3 small { flex: none; color: var(--sub); font-size: 12px; font-weight: 600; }
+  .ask-card ul { display: grid; gap: 10px; }
+  .ask-card li + li { padding-top: 10px; border-top: 1px solid var(--line); }
+  .ask-card strong { display: block; color: var(--strong); font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .ask-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 3px; color: var(--sub); font-size: 12px; line-height: 1.5; }
+  @media (max-width: 1180px) { .board { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 900px) {
+    main { padding: 16px 16px 40px; } .lead-fact { margin-left: 0; } .facts { flex-wrap: wrap; gap: 8px 24px; }
+    .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+    .flow { grid-template-columns: minmax(0, 1fr); } .flow svg, .flow .head, .want { display: none; }
+    .flow .node { grid-column: 1 !important; grid-row: auto !important; } .team-node { margin-top: 8px; }
+    .mini { grid-template-columns: 40px auto; }
+  }
+  @media print { body { background: #fff; } .proto { display: none; } .panel { background: #fff; border: 1px solid var(--line); } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="proto">시안 · 프로그램의 실제 자료를 읽어서 보여 주며 아무것도 바꾸지 않습니다. 이름이 '테스트'로 시작하는 연습용 프로젝트는 뺐습니다.</p>
+  <div class="top">
+    <header><h1>과제 현황</h1><p id="today"></p></header>
+    <p class="lead-fact"><b id="lead"></b><span>건의 요청이 들어왔습니다</span></p>
+    <ul class="facts" id="facts"></ul>
+  </div>
+
+  <section class="band" aria-labelledby="t-stage">
+    <div class="title"><h2 id="t-stage">지금 어디까지 왔나</h2><p>요청마다 다음에 할 일이 있는 단계에 놓았습니다.</p></div>
+    <div class="panel"><ol class="stages" id="stages"></ol></div>
+  </section>
+
+  <div class="board">
+    <section aria-labelledby="t-flow">
+      <div class="title"><h2 id="t-flow">누가 무엇을 원하고, 무엇이 겹치나</h2><p>블록에 마우스를 올리면 이어진 것만 진하게 보입니다. 숫자는 우선순위입니다.</p></div>
+      <div class="panel"><div class="flow" id="flow"><svg aria-hidden="true"></svg></div></div>
+    </section>
+    <section aria-labelledby="t-order">
+      <div class="title"><h2 id="t-order">우선순위</h2></div>
+      <div class="panel"><ol class="order" id="order"></ol>
+      <p class="note" id="order-note"></p></div>
+    </section>
+  </div>
+
+  <section class="band" aria-labelledby="t-asks">
+    <div class="title"><h2 id="t-asks">부서별로 들어온 요청</h2><p>부서마다 무엇을 요청했는지입니다.</p></div>
+    <div class="panel"><div class="asks" id="asks"></div></div>
+  </section>
+</main>
+<script>
+// What a survey answer says, in a few words, so answers that mean the same thing can be put together.
+const pains = [['반복해서 입력', '반복 입력·복사'], ['예전 사례를 찾기', '자료 찾기'], ['흩어진 자료', '흩어진 자료 모으기'],
+  ['실수나 누락', '실수·재작업'], ['현황을 확인하기', '보고·현황 확인'], ['다른 부서에 요청', '부서 간 요청·전달']];
+const changes = [['시간이 줄', '업무 시간 줄이기'], ['실수나 재작업', '실수·재작업 줄이기'], ['쉽게 찾', '자료 쉽게 찾기'],
+  ['현황을 더 쉽게', '현황 쉽게 확인'], ['협업', '부서 간 협업']];
+const urgency = {'가능하면 한 달 안에': 0, '이번 분기 안에': 1, '일정은 유연해요.': 2, '상의가 필요해요.': 3};
+const decision = {go: ['진행', 'green'], hold: ['보류', 'amber'], drop: ['제외', '']};
+// The seven places a request can stand, by the step that comes next.
+const stageNames = ['설문·질문지', '인터뷰', '분석', '기획', '승인', '개발', '완료'];
+const stageOf = {설문: 0, 질문지: 0, 인터뷰: 1, 분석: 2, 개선안: 3, 기획서: 3, 검토: 3, 승인: 4, '개발 작업': 5, '화면 시안': 5};
+const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
+const labels = (text, table) => table.filter(([key]) => (text || '').includes(key)).map(([, label]) => label);
+const total = rating => rating ? ['impact', 'repetition', 'chain', 'dependence', 'focus', 'reach', 'quality', 'visibility', 'scale'].reduce((sum, key) => sum + (rating[key] || 0), 0) : -1;
+
+Promise.all([fetch('/api/projects').then(r => r.json()), fetch('/api/survey-summaries').then(r => r.json())]).then(([projects, summaries]) => {
+  const byId = new Map(projects.map(project => [project.id, project]));
+  const requests = summaries.filter(item => byId.has(item.id) && !/^\[?테스트|^test/i.test(item.name)).map(item => {
+    const project = byId.get(item.id);
+    const team = item.team || project.team || '부서 미정';
+    const title = item.name.startsWith(team + ' · ') ? item.name.slice(team.length + 3).replace(/^\d+\/\d+ · /, '') : item.name;
+    const steps = project.steps || [];
+    const next = steps.find(step => step.status === 'next');
+    return {id: item.id, team, title, when: item.when || '', project, steps, next: next ? next.title : '',
+      // What was asked, in the summary's first sentence.
+      ask: (item.summary || item.wants || '').split(/(?<=[.다요])\s/)[0],
+      stage: next ? (stageOf[next.title] ?? 0) : steps.length && steps.every(step => step.status === 'done') ? 6 : 0,
+      wants: [...new Set([...labels(item.pain, pains), ...labels(item.change, changes), ...(project.assessment ? project.assessment.themes : [])])],
+      score: total(project.assessment)};
+  });
+  // What two or more teams want. Only these are drawn on the right.
+  const wanted = new Map();
+  for (const request of requests) for (const name of request.wants) wanted.set(name, new Set([...(wanted.get(name) || []), request.team]));
+  const shared = [...wanted].filter(([, teams]) => teams.size > 1).sort((a, b) => b[1].size - a[1].size).slice(0, 6);
+  const sharedNames = new Set(shared.map(([name]) => name));
+  const sharedCount = request => Math.max(0, ...request.wants.filter(name => sharedNames.has(name)).map(name => wanted.get(name).size));
+  // The order: rated requests by score; the rest by how soon they are wanted, then by how many teams share a want.
+  const ordered = [...requests].sort((a, b) => b.score - a.score || (urgency[a.when] ?? 4) - (urgency[b.when] ?? 4) || sharedCount(b) - sharedCount(a) || a.title.localeCompare(b.title, 'ko'));
+  ordered.forEach((request, index) => { request.rank = index + 1; });
+  const teams = new Map();
+  for (const request of ordered) teams.set(request.team, [...(teams.get(request.team) || []), request]);
+
+  // top line
+  document.getElementById('today').textContent = new Date().toLocaleDateString('ko-KR', {year: 'numeric', month: 'long', day: 'numeric'}) + ' 기준';
+  document.getElementById('lead').textContent = requests.length;
+  for (const [number, label] of [[teams.size, '개 부서'], [shared.length, '가지를 여러 부서가 같이 원함'],
+      [requests.filter(request => request.project.selection_waiting).length, '건이 결정 대기']]) {
+    const fact = el('li'); fact.append(el('b', '', number), el('span', '', label)); document.getElementById('facts').append(fact);
+  }
+
+  // where every request stands
+  stageNames.forEach((name, index) => {
+    const here = requests.filter(request => request.stage === index);
+    const item = el('li', 'block'), head = el('div', 'name'), track = el('div', 'track'), fill = el('i'), who = el('div', 'who');
+    item.dataset.empty = !here.length;
+    head.append(document.createTextNode(name), el('b', '', here.length));
+    fill.style.width = (requests.length ? here.length / requests.length * 100 : 0) + '%'; track.append(fill);
+    const names = [...new Set(here.map(request => request.team))];
+    who.textContent = names.slice(0, 2).join(', ') + (names.length > 2 ? ' 외 ' + (names.length - 2) + '곳' : '');
+    who.title = here.map(request => request.team + ' · ' + request.title).join('\n');
+    item.append(head, track, who); document.getElementById('stages').append(item);
+  });
+
+  // the flow: teams on the left, each team's requests beside it, shared wants on the right
+  const flow = document.getElementById('flow'), svg = flow.querySelector('svg'), links = [];
+  for (const [text, column] of [['부서', 1], ['요청', 2], ['여러 부서가 같이 원하는 것', 3]]) { const head = el('div', 'head', text); head.style.gridColumn = column; head.style.gridRow = 1; flow.append(head); }
+  let line = 2;
+  for (const [team, items] of [...teams].sort((a, b) => a[1][0].rank - b[1][0].rank)) {
+    const block = el('div', 'node team-node'); block.dataset.key = 'team:' + team;
+    block.style.gridColumn = 1; block.style.gridRow = line + ' / span ' + items.length;
+    block.title = team + ' · ' + items.length + '건'; block.append(el('strong', '', team), el('span', 'count', items.length)); flow.append(block);
+    for (const request of items) {
+      const node = el('div', 'node req'), body = el('div'), meta = el('div', 'meta'), mini = el('div', 'mini'), bar = el('div', 'bar');
+      node.dataset.key = 'req:' + request.id; node.dataset.top = request.rank <= 3; node.title = request.title;
+      node.style.gridColumn = 2; node.style.gridRow = line++;
+      const choice = decision[request.project.selection];
+      if (choice) meta.append(el('span', 'chip ' + (choice[1] || 'gray'), choice[0]));
+      body.append(el('strong', '', request.title), meta);
+      const fill = el('i'); fill.style.width = (request.steps.length ? request.steps.filter(step => step.status === 'done').length / request.steps.length * 100 : 0) + '%'; bar.append(fill);
+      mini.append(bar, el('small', '', request.next ? '다음 · ' + request.next : '완료'));
+      node.append(el('span', 'rank', request.rank), body, mini); flow.append(node);
+      links.push(['team:' + team, 'req:' + request.id]);
+      for (const name of request.wants) if (sharedNames.has(name)) links.push(['req:' + request.id, 'want:' + name]);
+    }
+  }
+  // Shared wants spread evenly down the right, the most shared first.
+  const rows = line - 2, each = Math.max(1, Math.floor(rows / Math.max(1, shared.length)));
+  shared.forEach(([name, set], index) => {
+    const node = el('div', 'node want'); node.dataset.key = 'want:' + name;
+    node.style.gridColumn = 3; node.style.gridRow = (2 + index * each) + ' / span ' + each;
+    const label = el('div'); label.append(el('strong', '', name), el('small', '', '부서')); node.title = name + ' · ' + set.size + '개 부서'; node.append(label, el('span', 'count', set.size)); flow.append(node);
+  });
+  const nodeOf = key => flow.querySelector('[data-key="' + CSS.escape(key) + '"]');
+  function draw() {
+    svg.querySelectorAll('path').forEach(path => path.remove());
+    const box = flow.getBoundingClientRect(), out = new Map(), into = new Map();
+    for (const [from, to] of links) { out.set(from, (out.get(from) || 0) + 1); into.set(to, (into.get(to) || 0) + 1); }
+    const used = new Map();
+    const port = (key, side, count) => {
+      const rect = nodeOf(key).getBoundingClientRect(), slot = used.get(key + side) || 0; used.set(key + side, slot + 1);
+      return [side === 'out' ? rect.right - box.left : rect.left - box.left, rect.top - box.top + rect.height * (slot + 1) / (count + 1)];
+    };
+    for (const [from, to] of links) {
+      const [x1, y1] = port(from, 'out', out.get(from)), [x2, y2] = port(to, 'in', into.get(to)), mid = (x1 + x2) / 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`); path.dataset.from = from; path.dataset.to = to; svg.append(path);
+    }
+  }
+  // Pointing at a block shows what it is tied to, in both directions.
+  function light(key) {
+    const on = new Set(key ? [key] : []);
+    if (key) for (let grown = true; grown;) { grown = false; for (const [from, to] of links) {
+      const forward = on.has(from) && !on.has(to) && (from === key || !from.startsWith('team:')) && !to.startsWith('want:') || on.has(from) && !on.has(to) && to.startsWith('want:') && (from === key || key.startsWith('team:'));
+      const back = on.has(to) && !on.has(from) && (to === key || !to.startsWith('want:') );
+      if (forward) { on.add(to); grown = true; } if (back) { on.add(from); grown = true; } } }
+    flow.querySelectorAll('.node').forEach(node => { node.dataset.on = Boolean(key) && on.has(node.dataset.key); node.dataset.dim = Boolean(key) && !on.has(node.dataset.key); });
+    svg.querySelectorAll('path').forEach(path => { const tied = on.has(path.dataset.from) && on.has(path.dataset.to); path.dataset.on = Boolean(key) && tied; path.dataset.dim = Boolean(key) && !tied; });
+  }
+  flow.querySelectorAll('.node').forEach(node => { node.tabIndex = 0;
+    node.addEventListener('mouseenter', () => light(node.dataset.key)); node.addEventListener('mouseleave', () => light(''));
+    node.addEventListener('focus', () => light(node.dataset.key)); node.addEventListener('blur', () => light('')); });
+  draw(); addEventListener('resize', draw); if (document.fonts) document.fonts.ready.then(draw);
+
+  // what each team asked for: the team with the most requests first
+  for (const [team, items] of [...teams].sort((a, b) => b[1].length - a[1].length || a[1][0].rank - b[1][0].rank)) {
+    const card = el('div', 'ask-card'), head = el('h3'), list = el('ul');
+    head.append(document.createTextNode(team), el('small', '', '요청 ' + items.length + '건'));
+    for (const request of items) {
+      const row = el('li'); row.append(el('strong', '', request.title));
+      if (request.ask && request.ask !== request.title) row.append(el('p', '', request.ask));
+      list.append(row);
+    }
+    card.append(head, list); document.getElementById('asks').append(card);
+  }
+
+  // the order, with the reason beside each
+  for (const request of ordered) {
+    const row = el('li'), body = el('div'), score = el('span', 'score', request.score >= 0 ? request.score + '점' : '분석 전'); row.dataset.top = request.rank <= 3;
+    score.dataset.none = request.score < 0;
+    body.append(el('strong', '', request.title), el('small', '', [request.team, sharedCount(request) > 1 ? sharedCount(request) + '개 부서 공통' : '',
+      request.when.replace(/\.$/, '')].filter(Boolean).join(' · '))); body.style.minWidth = 0; body.querySelector('strong').title = request.title;
+    row.append(el('span', 'rank', request.rank), body, score); document.getElementById('order').append(row);
+  }
+  const unrated = requests.filter(request => request.score < 0).length;
+  document.getElementById('order-note').textContent = '점수가 있으면 점수순, 분석 전이면 희망 시기가 빠른 순, 그다음 같이 원하는 부서가 많은 순입니다.' + (unrated ? ' 분석 전 ' + unrated + '건은 분석이 끝나면 다시 놓입니다.' : '');
+}).catch(error => { console.error(error); document.getElementById('flow').append(el('p', '', '자료를 불러오지 못했습니다. 프로그램 서버가 켜져 있는지 확인해 주세요.')); });
+</script>
+</body>
+</html>

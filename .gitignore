@@ -1,0 +1,9 @@
+.env
+node_modules/
+dist/
+__pycache__/
+.venv/
+*.db
+/backend/recordings/
+/backend/backups/
+.DS_Store

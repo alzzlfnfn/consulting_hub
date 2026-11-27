@@ -1,0 +1,61 @@
+# docker compose up -d --build   (docs/DEPLOY.md)
+# Everything that must survive a rebuild lives in the three volumes: the database, /data (recordings, backups,
+# speech models) and /home/app (Claude and Codex sign-ins, skills).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ax
+      POSTGRES_DB: ax
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ax", "-d", "ax"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./backend
+    restart: unless-stopped
+    # Mail, ClickUp, Google and the Claude sign-in token come from .env, as on the Mac.
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://ax:${POSTGRES_PASSWORD}@db:5432/ax
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # true: no sign-in, one shared workspace, the way the Mac runs. Only on an internal network.
+      AX_LOCAL_MODE: ${AX_LOCAL_MODE:-false}
+      AX_CODEX_ENABLED: ${AX_CODEX_ENABLED:-false}
+      # The draft pictures for ClickUp are taken from the web container, inside the compose network.
+      AX_CAPTURE_ORIGIN: http://web
+      # Recordings become text on a Mac helper while it is on, otherwise on this server (docs/DEPLOY.md).
+      AX_TRANSCRIBE: ${AX_TRANSCRIBE:-helper,server}
+      AX_TRANSCRIBE_HELPER_KEY: ${AX_TRANSCRIBE_HELPER_KEY:-}
+      AX_WHISPER_MODEL: ${AX_WHISPER_MODEL:-large-v3-turbo}
+      AX_WHISPER_THREADS: ${AX_WHISPER_THREADS:-}
+    volumes:
+      - hub_data:/data
+      - hub_home:/home/app
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      # AX_WEB_BIND=0.0.0.0 opens the app to other computers; the default keeps it to this server.
+      - "${AX_WEB_BIND:-127.0.0.1}:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  hub_data:
+  hub_home:
